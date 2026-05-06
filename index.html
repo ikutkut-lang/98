@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>رحلة المجرات - نظام التعليم الذكي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        :root {
+            --space-bg: #030712;
+            --accent-blue: #38bdf8;
+            --accent-purple: #8b5cf6;
+            --accent-red: #ef4444;
+            --accent-green: #10b981;
+        }
+
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: var(--space-bg);
+            color: #f8fafc;
+            overflow-x: hidden;
+            margin: 0;
+        }
+
+        .glass {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        #canvas-stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+        }
+
+        .option-card {
+            position: relative;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .option-card:hover {
+            transform: scale(1.02);
+            background: rgba(255, 255, 255, 0.1);
+            border-color: var(--accent-blue);
+        }
+
+        .glow-text {
+            background: linear-gradient(90deg, #fff, var(--accent-blue), #fff);
+            background-size: 200% auto;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shine 3s linear infinite;
+        }
+
+        @keyframes shine {
+            to { background-position: 200% center; }
+        }
+
+        .timer-critical {
+            color: var(--accent-red) !important;
+            animation: pulse-red 1s infinite;
+        }
+
+        @keyframes pulse-red {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+        }
+
+        .info-card {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.8);
+            z-index: 200;
+            opacity: 0;
+            pointer-events: none;
+            width: 90%;
+            max-width: 450px;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 150;
+            opacity: 0;
+            display: none;
+        }
+
+        .sound-toggle {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            cursor: pointer;
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            border-radius: 50%;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <canvas id="canvas-stars"></canvas>
+    <div id="overlay" class="overlay"></div>
+
+    <!-- بطاقة المعلومة الصحيحة -->
+    <div id="info-modal" class="info-card glass rounded-[2rem] p-8 border-red-500/50 text-center">
+        <div class="w-20 h-20 bg-red-500/20 rounded-full flex items-center justify-center mx-auto mb-6">
+            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+        </div>
+        <h3 class="text-red-400 text-xl font-bold mb-2">إجابة غير دقيقة!</h3>
+        <p class="text-gray-400 mb-6 italic text-sm">المعلومة الصحيحة هي:</p>
+        <div class="bg-white/5 p-6 rounded-2xl mb-8 border border-white/10">
+            <p id="correct-info-text" class="text-2xl font-bold text-white"></p>
+        </div>
+        <button id="close-info" class="w-full bg-white text-black font-black py-4 rounded-xl hover:bg-blue-400 hover:text-white transition-all transform active:scale-95 shadow-xl">
+            فهمت، لنواصل الرحلة
+        </button>
+    </div>
+
+    <div id="sound-btn" class="sound-toggle glass hover:scale-110 transition-transform">
+        <svg id="sound-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-blue-400"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+    </div>
+
+    <div class="w-full max-w-4xl z-10">
+        <div id="game-ui" class="glass rounded-[2rem] p-8 md:p-12 transition-all duration-700">
+            
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6 mb-8">
+                <div>
+                    <h1 class="text-4xl md:text-5xl font-900 glow-text mb-2">أسرار المجرّات</h1>
+                    <div id="timer-display" class="flex items-center gap-2 glass px-4 py-1 rounded-full border-blue-500/30 w-fit">
+                        <span class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span>
+                        <span id="time-left" class="font-mono text-xl text-blue-400 tracking-tighter">60s</span>
+                    </div>
+                </div>
+                
+                <div class="flex gap-4">
+                    <div class="glass px-6 py-3 rounded-2xl text-center min-w-[100px]">
+                        <p class="text-xs text-gray-400 mb-1 font-bold">النقاط</p>
+                        <p id="score-val" class="text-2xl font-bold text-blue-400">00</p>
+                    </div>
+                    <div class="glass px-6 py-3 rounded-2xl text-center min-w-[100px]">
+                        <p class="text-xs text-gray-400 mb-1 font-bold">المرحلة</p>
+                        <p id="progress-text" class="text-2xl font-bold text-purple-400">1/24</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full h-2 bg-white/10 rounded-full mb-10 overflow-hidden">
+                <div id="progress-bar" class="h-full bg-gradient-to-l from-blue-500 to-purple-500 shadow-[0_0_15px_rgba(59,130,246,0.5)] transition-all duration-500" style="width: 4%"></div>
+            </div>
+
+            <div id="quiz-area">
+                <div id="question-container" class="mb-10 min-h-[100px]">
+                    <h2 id="question-text" class="text-2xl md:text-3xl font-bold leading-snug text-white drop-shadow-lg"></h2>
+                </div>
+                <div id="options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+
+            <div id="results-area" class="hidden text-center py-10">
+                <div class="mb-6 text-8xl">🚀</div>
+                <h2 class="text-4xl font-black mb-4 text-white">انتهت الرحلة!</h2>
+                <p class="text-xl text-gray-300 mb-8" id="final-stats"></p>
+                <button onclick="location.reload()" class="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-12 py-4 rounded-full font-bold text-xl shadow-2xl transition-all hover:scale-110">
+                    مهمة استكشافية جديدة
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const sounds = {
+            correct: new Audio('https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3'),
+            wrong: new Audio('https://assets.mixkit.co/active_storage/sfx/2955/2955-preview.mp3'),
+            win: new Audio('https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3'),
+            tick: new Audio('https://assets.mixkit.co/active_storage/sfx/2568/2568-preview.mp3'),
+            info: new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3')
+        };
+
+        let soundEnabled = true;
+        let timerInterval;
+        let timeLeft = 60;
+        const INITIAL_TIME = 60;
+
+        document.getElementById('sound-btn').onclick = () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').innerHTML = soundEnabled ? 
+                '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>' : 
+                '<line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line><path d="M11 5L6 9H2V15H6L11 19V5Z"></path>';
+        };
+
+        function playSound(name) {
+            if(soundEnabled) { sounds[name].currentTime = 0; sounds[name].play().catch(() => {}); }
+        }
+
+        const questions = [
+            { q: "ماذا يسمى كل جسم موجود في الكون؟", a: ["جرم سماوي", "نجم", "مجرة", "كوكب"], c: 0 },
+            { q: "ما هو الجرم السماوي كروي الشكل المضيء بذاته؟", a: ["القمر", "النجم", "الكوكب", "النيزك"], c: 1 },
+            { q: "مما يتكون النجم بشكل أساسي؟", a: ["الصخور", "الجليد", "الغازات", "المعادن"], c: 2 },
+            { q: "ماذا يشع النجم؟", a: ["طاقة حركية فقط", "طاقة حرارية وضوئية", "صوت فقط", "كهرباء"], c: 1 },
+            { q: "ما هو أقرب النجوم إلى كوكب الأرض؟", a: ["نجم القطب", "الشعرى اليمانية", "الشمس", "منكب الجوزاء"], c: 2 },
+            { q: "لماذا تبدو النجوم الأخرى كأنها نقاط مضيئة صغيرة؟", a: ["لأنها باردة", "بسبب صغر حجمها الحقيقي", "بسبب بعدها الكبير عنا", "لأن ضوءها ضعيف"], c: 2 },
+            { q: "ما هو تعريف المجرة؟", a: ["تجمع هائل من النجوم وأجرام أخرى", "كتلة صخرية واحدة", "مجموعة كواكب فقط", "سحابة غبار صغيرة"], c: 0 },
+            { q: "أي من الأجرام التالية يوجد داخل المجرة؟", a: ["كواكب وأقمار", "غازات وأغبرة كونية", "نجوم", "كل ما ذكر صحيح"], c: 3 },
+            { q: "ما هو النشاط الذي تقوم به المجرة باستمرار؟", a: ["التوقف عن الحركة", "الدوران حول مركزها", "الانقسام لنصفين", "الخروج من الكون"], c: 1 },
+            { q: "ما القوة التي تربط مكونات المجرة ببعضها؟", a: ["القوة المغناطيسية", "القوة الكهربائية", "قوة الجذب", "قوة الضغط"], c: 2 },
+            { q: "بناءً على ماذا صنف العلماء المجرات؟", a: ["بناءً على عمرها", "بناءً على أشكالها", "بناءً على درجة حرارتها", "بناءً على لونها"], c: 1 },
+            { q: "إلى كم نوع رئيسي صنف العلماء المجرات؟", a: ["نوعين", "خمسة أنواع", "أربعة أنواع", "ثلاثة أنواع"], c: 3 },
+            { q: "ما الاسم الآخر للمجرات الإهليليجية؟", a: ["المجرات الحلزونية", "المجرات البيضاوية", "المجرات غير المنتظمة", "المجرات المربعة"], c: 1 },
+            { q: "بماذا تمتاز المجرات الإهليليجية فيما يتعلق بمحتواها؟", a: ["كميات هائلة من الغازات", "كميات قليلة من الغازات والغبار", "لا تحتوي على نجوم", "تحتوي على ماء"], c: 1 },
+            { q: "أي أنواع المجرات يعتبر الأقدم عمراً؟", a: ["الحلزونية", "الإهليليجية", "درب التبانة", "المجرات الحديثة"], c: 1 },
+            { q: "ما هي المجرات الأكثر عدداً في الكون؟", a: ["الإهليليجية", "الحلزونية", "غير المنتظمة", "المجرات الصغيرة"], c: 0 },
+            { q: "بماذا تمتاز المجرة الحلزونية؟", a: ["بشكلها المربع", "بوجود أذرع تلتف حول مركزها", "بخلوها من الغبار", "بثباتها وعدم دورانها"], c: 1 },
+            { q: "ما هي كمية الغازات والغبار في المجرة الحلزونية؟", a: ["قليلة جداً", "كبيرة جداً", "متوسطة", "منعدمة"], c: 2 },
+            { q: "ما هو اسم المجرة التي ينتمي إليها نظامنا الشمسي؟", a: ["أندروميدا", "السحابة الكبرى", "درب التبانة", "مجرة المثلث"], c: 2 },
+            { q: "إلى أي نوع من المجرات تنتمي مجرة درب التبانة؟", a: ["الإهليليجية", "الحلزونية", "البيضاوية", "غير المنتظمة"], c: 1 },
+            { q: "ماذا يسمى التجمع الهائل من الغازات والأغبرة والنجوم؟", a: ["الكوكب", "المجرة", "المجموعة الشمسية", "النيزك"], c: 1 },
+            { q: "تُحافظ المجرة على شكل محدد بفضل:", a: ["قوة الجذب", "التباعد بين النجوم", "الانفجارات", "شكل الغازات"], c: 0 },
+            { q: "يُعرف النجم بأنه جرم سماوي مضيء بـ:", a: ["انعكاس ضوء الشمس", "ذاته", "بفعل الكواكب", "بفعل القمر"], c: 1 },
+            { q: "تظهر النجوم في السماء الصافية ليلاً كـ:", a: ["دوائر كبيرة", "نقاط مضيئة", "خطوط مستقيمة", "ألوان متداخلة"], c: 1 }
+        ];
+
+        let currentIdx = 0;
+        let score = 0;
+        let isProcessing = false;
+
+        const canvas = document.getElementById('canvas-stars');
+        const ctx = canvas.getContext('2d');
+        let stars = [];
+
+        function initStars() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            stars = [];
+            for(let i=0; i<200; i++) {
+                stars.push({ x: Math.random() * canvas.width, y: Math.random() * canvas.height, size: Math.random() * 2, speed: Math.random() * 0.5 });
+            }
+        }
+
+        function drawStars() {
+            ctx.clearRect(0,0, canvas.width, canvas.height);
+            ctx.fillStyle = 'white';
+            stars.forEach(s => {
+                ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI*2); ctx.fill();
+                s.y += s.speed; if(s.y > canvas.height) s.y = 0;
+            });
+            requestAnimationFrame(drawStars);
+        }
+
+        function showCorrectInfo(correctAnswer) {
+            clearInterval(timerInterval);
+            document.getElementById('correct-info-text').innerText = correctAnswer;
+            const modal = document.getElementById('info-modal');
+            const overlay = document.getElementById('overlay');
+            
+            overlay.style.display = 'block';
+            playSound('info');
+
+            gsap.to(overlay, { opacity: 1, duration: 0.4 });
+            gsap.to(modal, { 
+                opacity: 1, 
+                scale: 1, 
+                pointerEvents: 'auto', 
+                duration: 0.6, 
+                ease: "back.out(1.7)" 
+            });
+        }
+
+        document.getElementById('close-info').onclick = () => {
+            const modal = document.getElementById('info-modal');
+            const overlay = document.getElementById('overlay');
+
+            gsap.to(modal, { opacity: 0, scale: 0.8, pointerEvents: 'none', duration: 0.3 });
+            gsap.to(overlay, { opacity: 0, duration: 0.3, onComplete: () => {
+                overlay.style.display = 'none';
+                goToNext();
+            }});
+        };
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = INITIAL_TIME;
+            document.getElementById('time-left').innerText = `${timeLeft}s`;
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('time-left').innerText = `${timeLeft}s`;
+                if(timeLeft <= 10) {
+                    document.getElementById('time-left').classList.add('timer-critical');
+                    if(timeLeft > 0) playSound('tick');
+                } else {
+                    document.getElementById('time-left').classList.remove('timer-critical');
+                }
+                if(timeLeft <= 0) { clearInterval(timerInterval); handleTimeout(); }
+            }, 1000);
+        }
+
+        function handleTimeout() {
+            if(isProcessing) return;
+            isProcessing = true;
+            playSound('wrong');
+            showCorrectInfo(questions[currentIdx].a[questions[currentIdx].c]);
+        }
+
+        function renderQuestion() {
+            isProcessing = false;
+            const q = questions[currentIdx];
+            document.getElementById('question-text').innerText = q.q;
+            document.getElementById('progress-text').innerText = `${currentIdx + 1} / ${questions.length}`;
+            document.getElementById('progress-bar').style.width = `${((currentIdx + 1) / questions.length) * 100}%`;
+            
+            const grid = document.getElementById('options-grid');
+            grid.innerHTML = '';
+
+            gsap.fromTo("#question-text", {opacity: 0, x: 30}, {opacity: 1, x: 0, duration: 0.5});
+
+            q.a.forEach((opt, i) => {
+                const btn = document.createElement('div');
+                btn.className = 'option-card glass p-5 rounded-2xl flex items-center gap-4 text-lg font-bold group';
+                btn.innerHTML = `<span class="w-10 h-10 flex items-center justify-center bg-white/10 rounded-full text-blue-400 group-hover:bg-blue-500 group-hover:text-white transition-all">${i + 1}</span><span class="flex-1">${opt}</span>`;
+                btn.onclick = () => selectOption(i, btn);
+                grid.appendChild(btn);
+                gsap.from(btn, {opacity: 0, y: 15, delay: i * 0.1, duration: 0.4});
+            });
+            startTimer();
+        }
+
+        function selectOption(index, element) {
+            if(isProcessing) return;
+            isProcessing = true;
+            clearInterval(timerInterval);
+
+            const correct = questions[currentIdx].c;
+            if(index === correct) {
+                score++;
+                playSound('correct');
+                element.style.background = 'rgba(16, 185, 129, 0.3)';
+                element.style.borderColor = '#10b981';
+                document.getElementById('score-val').innerText = score.toString().padStart(2, '0');
+                confetti({ particleCount: 40, spread: 70, origin: { y: 0.6 }, colors: ['#3b82f6', '#10b981'] });
+                setTimeout(goToNext, 1000);
+            } else {
+                playSound('wrong');
+                element.style.background = 'rgba(239, 68, 68, 0.3)';
+                element.style.borderColor = '#ef4444';
+                gsap.to("#game-ui", { x: 10, repeat: 5, yoyo: true, duration: 0.05 });
+                setTimeout(() => showCorrectInfo(questions[currentIdx].a[correct]), 600);
+            }
+        }
+
+        function goToNext() {
+            currentIdx++;
+            if(currentIdx < questions.length) renderQuestion();
+            else finishGame();
+        }
+
+        function finishGame() {
+            clearInterval(timerInterval);
+            playSound('win');
+            document.getElementById('quiz-area').classList.add('hidden');
+            document.getElementById('timer-display').classList.add('hidden');
+            document.getElementById('results-area').classList.remove('hidden');
+            const percentage = Math.round((score / questions.length) * 100);
+            document.getElementById('final-stats').innerText = `تم جمع ${score} عينة كونية بدقة استكشاف ${percentage}%`;
+        }
+
+        window.onload = () => { initStars(); drawStars(); renderQuestion(); };
+        window.onresize = initStars;
+    </script>
+</body>
+</html>
